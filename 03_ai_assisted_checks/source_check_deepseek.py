@@ -173,7 +173,7 @@ def process_batch(batch_data: Tuple[List[str], List[int], str, int, int]) -> Tup
     sentences, indices, file_path, batch_num, total_batches = batch_data
     api_key = next_key()
 
-    print(f"  API线程 {api_key[-8:]} 正在处理第 {batch_num}/{total_batches} 批 ({len(sentences)}个句子)...")
+    print(f"  正在处理第 {batch_num}/{total_batches} 批 ({len(sentences)}个句子)...")
 
     try:
         client = DeepSeekClient(api_key)
@@ -181,11 +181,11 @@ def process_batch(batch_data: Tuple[List[str], List[int], str, int, int]) -> Tup
         response = client.check_batch(messages)
         results = parse_api_response(response, len(sentences))
 
-        print(f"  ✓ API线程 {api_key[-8:]} 第 {batch_num}/{total_batches} 批完成")
+        print(f"  ✓ 第 {batch_num}/{total_batches} 批完成")
         return indices, results, batch_num, total_batches, file_path
 
     except Exception as e:
-        print(f"  ✗ API线程 {api_key[-8:]} 第 {batch_num}/{total_batches} 批错误: {e}")
+        print(f"  ✗ 第 {batch_num}/{total_batches} 批错误: {e}")
         # 返回默认结果
         default_results = [{"sentence": s, "complete": "", "illogical": "", "greeting": ""} for s in sentences]
         return indices, default_results, batch_num, total_batches, file_path

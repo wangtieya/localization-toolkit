@@ -2,7 +2,7 @@ import os
 import re
 import json
 import base64
-import time
+import sys
 import shutil
 import datetime as dt
 from pathlib import Path
@@ -10,24 +10,22 @@ from typing import Dict, List, Optional, Tuple
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import itertools
 
-import requests
 import pandas as pd
 from tqdm import tqdm
 import openpyxl
 from openpyxl.styles import Alignment
 
+from grok_api import chat_completions, load_api_keys, model_name, require_keys
+
 # =======================
-# ✅ 配置：全部从环境变量读取，密钥不要写进代码
-#   XAI_API_KEYS   多个 key 用英文逗号分隔
-#   XAI_API_BASE   默认 https://api.x.ai/v1
-#   XAI_MODEL      视觉模型名称
+# 配置：全部从环境变量读取，密钥不要写进代码
+#   XAI_API_KEY / XAI_API_KEYS   多个 key 用英文逗号分隔
+#   XAI_API_BASE   默认 https://api.grok.com/v1
+#   XAI_MODEL      默认 grok-4.7
 #   XAI_MAX_WORKERS 并发数，默认 5
 # =======================
-XAI_API_KEYS = [k.strip() for k in os.environ.get("XAI_API_KEYS", "").split(",") if k.strip()]
-XAI_API_BASE = os.environ.get("XAI_API_BASE", "https://api.x.ai/v1")
-MODEL_NAME = os.environ.get("XAI_MODEL", "grok-vision")
-TIMEOUT_SECONDS = 90
-MAX_RETRIES = 3
+XAI_API_KEYS = load_api_keys()
+MODEL_NAME = model_name()
 
 # ✅ 并发数（最多=可用key数量）
 MAX_WORKERS = int(os.environ.get("XAI_MAX_WORKERS", "5"))
@@ -273,61 +271,20 @@ def parse_ocr_output_to_lines(raw: str) -> List[str]:
 
 
 def call_xai_ocr(image_path: Path, locale_folder: str, api_key: str) -> Tuple[str, str]:
-    """✅ 传入 api_key"""
-    if not api_key:
-        return "", "API key is empty"
-
-    url = f"{XAI_API_BASE.rstrip('/')}/chat/completions"
+    """Call Grok vision OCR for one image."""
     data_url = image_to_data_url(image_path)
     prompt = build_prompt(locale_folder)
-
-    # CherryStudio 配置：temperature=0.3, top_p=1
-    payload = {
-        "model": MODEL_NAME,
-        "temperature": 0.3,  # 设置为0.3，降低随机性
-        "top_p": 1,  # 设置为1，确保使用全局采样
-        "max_tokens": 250,
-        "messages": [
-            {"role": "system", "content": "You are a precise OCR engine."},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": data_url}},
-                ],
-            },
-        ],
-    }
-
-    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-
-    last_err = ""
-    for attempt in range(MAX_RETRIES + 1):
-        try:
-            resp = requests.post(url, headers=headers, data=json.dumps(payload), timeout=TIMEOUT_SECONDS)
-
-            # 429/5xx：退避重试
-            if resp.status_code in (429, 500, 502, 503, 504):
-                last_err = f"HTTP {resp.status_code}: {resp.text[:300]}"
-                time.sleep(1.2 * (2 ** attempt))
-                continue
-
-            if resp.status_code != 200:
-                return "", f"HTTP {resp.status_code}: {resp.text[:500]}"
-
-            j = resp.json()
-            if isinstance(j, dict) and j.get("choices"):
-                msg = j["choices"][0].get("message", {})
-                content = (msg.get("content") or "").strip()
-                return content, ""
-
-            last_err = f"Unexpected response shape: {str(j)[:300]}"
-            time.sleep(1.2 * (2 ** attempt))
-        except Exception as e:
-            last_err = str(e)
-            time.sleep(1.2 * (2 ** attempt))
-
-    return "", last_err
+    messages = [
+        {"role": "system", "content": "You are a precise OCR engine."},
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": prompt},
+                {"type": "image_url", "image_url": {"url": data_url, "detail": "high"}},
+            ],
+        },
+    ]
+    return chat_completions(messages, api_key, temperature=0.0, max_tokens=400)
 
 
 def save_raw_response(root: Path, locale_folder: str, page: int, img_path: Path, raw: str) -> str:
@@ -512,16 +469,17 @@ def worker(task: dict, api_key: str, root: Path) -> dict:
 
 
 def main():
-    # 读取 key 列表（忽略空）
-    keys = [k for k in XAI_API_KEYS if k]
+    keys = require_keys()
     if not keys:
-        print("❌ 环境变量 XAI_API_KEYS 没有可用 key，请先配置")
         return
 
     max_workers = min(MAX_WORKERS, len(keys))
     key_cycle = itertools.cycle(keys)
 
-    root_str = input("请输入根文件夹路径（包含各语言子文件夹以及 ocr.xlsx/OCR.xlsx）：").strip().strip('"')
+    if len(sys.argv) > 1:
+        root_str = sys.argv[1].strip().strip('"')
+    else:
+        root_str = input("请输入根文件夹路径（包含各语言子文件夹以及 ocr.xlsx/OCR.xlsx）：").strip().strip('"')
     root = Path(root_str)
     if not root.exists():
         print("❌ 路径不存在。")

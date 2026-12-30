@@ -55,7 +55,7 @@ class DeepSeekChecker:
             response.raise_for_status()
             return response.json()["choices"][0]["message"]["content"]
         except Exception as e:
-            print(f"API调用失败 (密钥: {key[-8:]}): {str(e)}")
+            print(f"API调用失败: {str(e)}")
             return f"API Error: {str(e)}"
 
     def build_prompt(self, texts, target_language):

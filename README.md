@@ -1,58 +1,84 @@
 # Localization Toolkit
 
-本地化 / 翻译项目日常工作中沉淀下来的 Python 小工具集合。每个脚本独立运行，大多数通过交互式输入文件夹路径即可使用，适合打包成 exe 交给非技术同事。
+Python scripts for day-to-day localization work: Excel batch jobs, translation QA, wordcount, terminology, and media checks. Most tools run as standalone scripts and can be packaged for non-developers.
 
-> 本仓库已做脱敏处理：所有 API 密钥、Webhook 地址、邮箱、内部链接和本机路径均已移除，改为环境变量或运行时输入。
+Grok is the documented AI path in this repo:
 
-## 目录结构
+- **Vision OCR** reads localized screenshots and writes the text back into Excel.
+- **Language check** flags rows that are not in the expected language.
 
-| 目录 | 内容 |
-| --- | --- |
-| `01_excel_automation` | Excel 批量处理：模板 Tab 复制并清理外部链接、按 Sheet 拆分、多文件夹合并去重、图片导出、隐藏数据解锁、两表比对等 |
-| `02_translation_qa` | 翻译质检：标签（`<NE>` / `<PName>`）格式、空格、标点、换行检查与自动修复，SRT 字幕检查，QA 结果 JSON 整理，修改比例计算 |
-| `03_ai_assisted_checks` | 调用大模型的检查：DeepSeek 内容 / 语种 / 源文检查（多 key 并发），xAI 视觉模型批量 OCR 图片并回填 Excel |
-| `04_wordcount_finance` | 字数统计与结算：调用 Word 引擎统计字数、TSV/XLSX 分语种字数、按人员统计、解析 TM 分析日志生成加权字数与财务追踪表 |
-| `05_media_ppt` | PPT 与多媒体：两份 PPT 文字差异报告、按备注日期归档幻灯片截图、faster-whisper 视频转 SRT |
-| `06_terminology` | 术语交付格式化、术语工作表同步、DNT / Term 模板填充 |
-| `07_people_workflow` | 人员与流程：中日韩姓名罗马化、名单变动追踪、漏斗分析报告、Outlook 批量邮件、Power Automate Webhook 通知 |
-| `08_misc` | 其他：Playwright 商品价格监控示例 |
+Chinese notes: [README.zh.md](README.zh.md). Grok details: [docs/grok.md](docs/grok.md).
 
-## 环境要求
+## Quick start with Grok
 
-- Python 3.10+
-- 依赖 Office 自动化（`win32com`）的脚本需要 Windows + Microsoft Office
-- 安装依赖：
+1. Install dependencies:
 
-```bash
+```powershell
 pip install -r requirements.txt
 ```
 
-## 环境变量
-
-涉及外部服务的脚本不在代码里保存密钥，运行前请设置：
-
-| 变量 | 用途 | 使用脚本 |
-| --- | --- | --- |
-| `DEEPSEEK_API_KEYS` | DeepSeek API key，多个用英文逗号分隔 | `03_ai_assisted_checks/*deepseek*.py`, `language_recheck_sheets.py` |
-| `XAI_API_KEYS` | xAI API key，多个用英文逗号分隔 | `03_ai_assisted_checks/ocr_images_to_excel.py` |
-| `XAI_MODEL` | xAI 视觉模型名（可选） | 同上 |
-| `POWER_AUTOMATE_WEBHOOK_URL` | Power Automate HTTP 触发器地址 | `07_people_workflow/sharepoint_permission_webhook.py`, `teams_message_webhook.py` |
-
-PowerShell 示例：
+2. Set a Grok API key from [console.x.ai](https://console.x.ai/):
 
 ```powershell
-$env:DEEPSEEK_API_KEYS = "key1,key2"
-python 03_ai_assisted_checks/language_check_deepseek.py
+$env:XAI_API_KEY = "your_key"
 ```
 
-`teams_message_webhook.py` 的收件人从脚本同目录下的 `recipients.txt` 读取（每行一个邮箱），该文件已被 `.gitignore` 忽略。
+3. Run one of the sample jobs:
 
-## 使用说明
+```powershell
+python 03_ai_assisted_checks/ocr_images_to_excel.py examples/grok_ocr
+python 03_ai_assisted_checks/language_check_grok.py examples/language_check/en.csv
+```
 
-- 大多数脚本会提示输入文件夹路径，可直接把文件夹拖进终端窗口。
-- 会修改原文件的脚本一般会先生成备份（`_backup_时间戳`、`_原.xlsx` 或 `backup/` 目录）。
-- 每个脚本头部或 `print` 输出里有对应的功能说明。
+OCR writes into `examples/grok_ocr/ocr.xlsx`. Language check writes `examples/language_check/en_grok_checked.csv`.
 
-## 许可
+Offline parser tests do not need a key:
 
-仅供个人学习与参考。
+```powershell
+python -m unittest discover -s tests
+```
+
+## Layout
+
+| Folder | Contents |
+| --- | --- |
+| `01_excel_automation` | Excel batch jobs: copy template sheets, split workbooks, merge folders, export images, compare files |
+| `02_translation_qa` | Tag, spacing, punctuation, and subtitle checks, plus QA JSON cleanup |
+| `03_ai_assisted_checks` | Grok OCR and language check; optional DeepSeek scripts for content / source review |
+| `04_wordcount_finance` | Wordcount and TM log summaries |
+| `05_media_ppt` | PPT text diff, slide archive, video-to-SRT |
+| `06_terminology` | Term delivery formatting and DNT / term template fill |
+| `07_people_workflow` | Name romanization, roster tracking, mail / webhook helpers |
+| `08_misc` | Playwright price-monitor example |
+| `examples` | Runnable Grok OCR and language-check samples |
+| `docs` | Grok integration notes |
+
+## Environment
+
+Secrets stay in environment variables.
+
+| Variable | Purpose | Used by |
+| --- | --- | --- |
+| `XAI_API_KEY` / `XAI_API_KEYS` | Grok API key; multiple keys separated by commas | `ocr_images_to_excel.py`, `language_check_grok.py` |
+| `XAI_MODEL` | Optional model override, default `grok-4.7` | same |
+| `XAI_API_BASE` | Optional API base, default `https://api.grok.com/v1` | same |
+| `DEEPSEEK_API_KEYS` | DeepSeek API keys | `*deepseek*.py`, `language_recheck_sheets.py` |
+| `POWER_AUTOMATE_WEBHOOK_URL` | Power Automate HTTP trigger | SharePoint / Teams webhook scripts |
+
+This public copy is sanitized: API keys, webhooks, emails, internal links, and local machine paths were removed.
+
+## Requirements
+
+- Python 3.10+
+- Scripts that use `win32com` need Windows and Microsoft Office
+- Grok scripts need network access and a Grok API key
+
+## Notes
+
+- Most scripts prompt for a folder path; you can drag a folder into the terminal.
+- Scripts that modify files usually write a backup first.
+- `teams_message_webhook.py` reads recipients from `recipients.txt` next to the script. Copy `recipients.example.txt` and keep the real file out of git.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

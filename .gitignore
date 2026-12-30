@@ -23,6 +23,8 @@ backup/
 wordcount_output/
 ocr_errors.csv
 _raw_xai/
+*_grok_checked.csv
+examples/grok_ocr/*_backup_*.xlsx
 Merged_*/
 funnel_analysis.html
 PPT_COMPARE_REPORT.xlsx
