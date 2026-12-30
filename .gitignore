@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# 密钥与本地配置
+.env
+config.py
+recipients.txt
+
+# Office 临时文件与脚本输出
+~$*
+*.log
+*_backup_*/
+backup/
+*_原.xlsx
+wordcount_output/
+ocr_errors.csv
+_raw_xai/
+Merged_*/
+funnel_analysis.html
+PPT_COMPARE_REPORT.xlsx
+result.xlsx
+result.txt
+
+# 浏览器自动化的用户数据（含登录态）
+*_playwright_data/
+monitored_products.csv
+chart_*.png
+
+# IDE
+.idea/
+.vscode/
